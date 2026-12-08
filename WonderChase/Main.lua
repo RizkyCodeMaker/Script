@@ -278,9 +278,9 @@ local BtnLBLayout = Instance.new("UIListLayout", BtnRowLB)
 BtnLBLayout.FillDirection = Enum.FillDirection.Horizontal
 BtnLBLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 BtnLBLayout.Padding = UDim.new(0, 8)
-local BtnLeaderboard = makeBtn("🏆 Leaderboard", Color3.fromRGB(100, 60, 160))
-BtnLeaderboard.Size = UDim2.fromOffset(200, 30)
-BtnLeaderboard.Parent = BtnRowLB
+local BtnSmallServer = makeBtn("🌐 Small Server", Color3.fromRGB(30, 110, 170))
+BtnSmallServer.Size = UDim2.fromOffset(200, 30)
+BtnSmallServer.Parent = BtnRowLB
 
 -- =====================================================
 -- MINI ICON
@@ -1201,51 +1201,61 @@ BtnStop.MouseButton1Click:Connect(function()
     stopAll()
 end)
 
--- LEADERBOARD
-BtnLeaderboard.MouseButton1Click:Connect(function()
-    if not selectedObby then
-        StatusLabel.Text = "⚠ Pilih obby dulu!"
-        return
-    end
+-- SMALL SERVER
+-- Cari server publik dengan pemain paling sedikit (bukan server ini, belum penuh) lalu teleport ke sana
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local smallServerBusy = false
 
-    local cfg = obbyConfigCache[selectedObby]
-    if not cfg then
-        local loadedCfg, err = loadObbyConfig(selectedObby)
-        if not loadedCfg then
-            StatusLabel.Text = "⚠ " .. tostring(err)
-            return
-        end
-        cfg = loadedCfg
-    end
+BtnSmallServer.MouseButton1Click:Connect(function()
+    if smallServerBusy then return end
+    smallServerBusy = true
+    StatusLabel.Text = "🌐 Mencari server kecil..."
 
-    if not cfg.LEADERBOARD then
-        StatusLabel.Text = "⚠ Obby ini tidak punya leaderboard"
-        return
-    end
+    task.spawn(function()
+        local best = nil
+        local cursor = nil
 
-    local lb = cfg.LEADERBOARD
+        for _ = 1, 3 do -- maksimal 3 halaman (300 server)
+            local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)
+            if cursor then url = url .. "&cursor=" .. cursor end
 
-    if lb.type == "ProximityPrompt" then
-        local ok, target = pcall(function()
-            local node = workspace
-            for _, name in ipairs(lb.path) do
-                node = node:WaitForChild(name, 5)
-                if not node then error("path not found: " .. name) end
+            local ok, data = pcall(function()
+                return HttpService:JSONDecode(game:HttpGet(url))
+            end)
+            if not ok or type(data) ~= "table" then
+                StatusLabel.Text = "⚠ Gagal ambil daftar server (coba lagi sebentar)"
+                smallServerBusy = false
+                return
             end
-            return node
-        end)
 
-        if not ok or not target then
-            StatusLabel.Text = "! Leaderboard tidak ditemukan"
+            for _, sv in ipairs(data.data or {}) do
+                if sv.id ~= game.JobId and sv.playing and sv.maxPlayers and sv.playing < sv.maxPlayers then
+                    if not best or sv.playing < best.playing then
+                        best = sv
+                    end
+                end
+            end
+
+            cursor = data.nextPageCursor
+            if best or not cursor then break end
+        end
+
+        if not best then
+            StatusLabel.Text = "⚠ Tidak ada server kecil yang tersedia"
+            smallServerBusy = false
             return
         end
 
-        if target:IsA("ProximityPrompt") then
-            pcall(function() fireproximityprompt(target) end)
-            pcall(function() target.Triggered:Fire(player) end)
-            StatusLabel.Text = "Leaderboard dibuka!"
-        else
-            StatusLabel.Text = "! Target bukan ProximityPrompt: " .. target.ClassName
+        if running then stopAll() end
+        StatusLabel.Text = ("🌐 Pindah server (%d pemain)..."):format(best.playing)
+        local tpOk, tpErr = pcall(function()
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, best.id, player)
+        end)
+        if not tpOk then
+            StatusLabel.Text = "⚠ Teleport gagal: " .. tostring(tpErr)
         end
-    end
+        task.wait(5)
+        smallServerBusy = false
+    end)
 end)
