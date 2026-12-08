@@ -26,6 +26,7 @@ local OBBY_FILES = {
     ["Shaun The Sheep"] = "ShaunTheSheep",
     ["Sciences"]        = "Sciences",
     ["Operation Ouch!"] = "OperationOuch",
+    ["Merry Christmas"] = "MerryChristmas",
 }
 
 -- Cache config yang sudah di-load supaya tidak fetch berulang tiap Start
@@ -106,7 +107,7 @@ local TitleLabel = Instance.new("TextLabel")
 TitleLabel.Size = UDim2.new(1, -80, 1, 0)
 TitleLabel.Position = UDim2.fromOffset(12, 0)
 TitleLabel.BackgroundTransparency = 1
-TitleLabel.Text = "Wonder Chase | v0.04"
+TitleLabel.Text = "Wonder Chase  |  v0.04"
 TitleLabel.TextColor3 = Color3.fromRGB(180, 190, 255)
 TitleLabel.Font = Enum.Font.GothamBold
 TitleLabel.TextSize = 15
@@ -158,7 +159,7 @@ local DropBtn = Instance.new("TextButton")
 DropBtn.Size = UDim2.new(1, 0, 0, 34)
 DropBtn.Position = UDim2.fromOffset(0, 22)
 DropBtn.BackgroundColor3 = Color3.fromRGB(30, 34, 52)
-DropBtn.Text = " ▾ Pilih Obby..."
+DropBtn.Text = "  ▾  Pilih Obby..."
 DropBtn.TextColor3 = Color3.fromRGB(200, 205, 235)
 DropBtn.Font = Enum.Font.Gotham
 DropBtn.TextSize = 13
@@ -200,7 +201,7 @@ for _, name in ipairs(obbyNames) do
     local item = Instance.new("TextButton")
     item.Size = UDim2.new(1, -8, 0, ITEM_H - 2)
     item.BackgroundColor3 = Color3.fromRGB(36, 40, 58)
-    item.Text = " " .. name
+    item.Text = "  " .. name
     item.TextColor3 = Color3.fromRGB(200, 210, 240)
     item.Font = Enum.Font.Gotham
     item.TextSize = 13
@@ -223,7 +224,7 @@ local TimerLabel = Instance.new("TextLabel")
 TimerLabel.Size = UDim2.new(1, 0, 0, 40)
 TimerLabel.Position = UDim2.fromOffset(0, 72)
 TimerLabel.BackgroundTransparency = 1
-TimerLabel.Text = "⏱ —"
+TimerLabel.Text = "⏱  —"
 TimerLabel.TextColor3 = Color3.fromRGB(255, 220, 80)
 TimerLabel.Font = Enum.Font.GothamBold
 TimerLabel.TextSize = 26
@@ -356,7 +357,7 @@ for _, item in ipairs(DropList:GetChildren()) do
     if item:IsA("TextButton") then
         item.MouseButton1Click:Connect(function()
             selectedObby = item.Name
-            DropBtn.Text = " ✔ " .. item.Name
+            DropBtn.Text = "  ✔  " .. item.Name
             DropBtn.TextColor3 = Color3.fromRGB(130, 220, 160)
             StatusLabel.Text = "Siap: " .. item.Name .. " — Tekan START"
             closeDropdown()
@@ -419,9 +420,20 @@ local function getPortalCFrame(portal)
 end
 
 -- Hapus object berdasarkan nama, data-driven lewat cfg.DELETE_ITEMS
--- Format: DELETE_ITEMS = { {scope = {"Level"}, name = "StreamTogether"}, ... }
+-- Format: DELETE_ITEMS = { {scope = {"Level"}, name = "StreamTogether", watch = true}, ... }
 -- scope kosong/nil berarti cari di seluruh workspace
+-- watch = true: object baru bernama sama yang muncul belakangan juga langsung dihapus
+local deleteWatchers = {}
+
+local function clearDeleteWatchers()
+    for _, c in ipairs(deleteWatchers) do
+        pcall(function() c:Disconnect() end)
+    end
+    deleteWatchers = {}
+end
+
 local function deleteFlaggedItems(cfg)
+    clearDeleteWatchers()
     if not cfg.DELETE_ITEMS then return end
     for _, rule in ipairs(cfg.DELETE_ITEMS) do
         pcall(function()
@@ -438,6 +450,16 @@ local function deleteFlaggedItems(cfg)
             end
             if count > 0 then
                 StatusLabel.Text = ("Hapus %dx '%s'"):format(count, rule.name)
+            end
+
+            if rule.watch then
+                table.insert(deleteWatchers, scopeNode.DescendantAdded:Connect(function(d)
+                    if d.Name == rule.name then
+                        task.defer(function()
+                            pcall(function() d:Destroy() end)
+                        end)
+                    end
+                end))
             end
         end)
     end
@@ -506,7 +528,7 @@ local function clickReplay()
     VIM:SendMouseButtonEvent(centerX, centerY, 0, false, game, 0)
 
     StatusLabel.Text = "🔄 Replay diklik! Menunggu reset..."
-    TimerLabel.Text = "⏱ —"
+    TimerLabel.Text = "⏱  —"
     return true
 end
 
@@ -516,7 +538,7 @@ local function waitResetAndLoop(cfg, loopFunc)
 
         local targetY = cfg and cfg.SPAWN_Y or 0
         local tolerance = 3
-        local timeout = 60
+        local timeout = cfg.SPAWN_Y and 60 or 5 -- tanpa SPAWN_Y: tunggu singkat saja, jangan 60 detik
         local elapsed = 0
 
         while elapsed < timeout and running do
@@ -565,7 +587,7 @@ end
 
 local function doPortalTeleport(cfg, loopFunc)
     warpDone = true
-    TimerLabel.Text = "⏱ 0s"
+    TimerLabel.Text = "⏱  0s"
     StatusLabel.Text = "Teleport ke Portal..."
     local hrp = getHRP()
     local portalObj = resolvePath(cfg.PATH_PORTAL)
@@ -592,7 +614,8 @@ local function stopAll()
     warpDone = true
     if timerThread then task.cancel(timerThread) timerThread = nil end
     if mainThread  then task.cancel(mainThread)  mainThread  = nil end
-    TimerLabel.Text = "⏱ —"
+    clearDeleteWatchers()
+    TimerLabel.Text = "⏱  —"
     StatusLabel.Text = "Dihentikan."
     BtnStart.BackgroundColor3 = Color3.fromRGB(40, 140, 70)
     BtnStart.Text = "▶ START"
@@ -830,11 +853,11 @@ end
 
 -- Jalankan mode sweep per-zona berurutan (mis. Operation Ouch!)
 -- cfg.ZONES = {
--- { name = "Zone-1-Mouth", folders = {
--- {path = {"PickupSlots", "1-Mouth"}, tag = "Pickup"},
--- {path = {"Level", "Zone-1-Mouth", "Checkpoints"}, tag = "Checkpoint"},
--- }},
--- ...
+--     { name = "Zone-1-Mouth", folders = {
+--         {path = {"PickupSlots", "1-Mouth"}, tag = "Pickup"},
+--         {path = {"Level", "Zone-1-Mouth", "Checkpoints"}, tag = "Checkpoint"},
+--     }},
+--     ...
 -- }
 -- Semua item di satu zona (gabungan folder) dihabiskan (terdekat dulu),
 -- baru lanjut ke zona berikutnya secara berurutan.
@@ -1097,6 +1120,9 @@ BtnStart.MouseButton1Click:Connect(function()
     paused  = false
     warpDone = false
 
+    -- Hapus object terlarang langsung saat obby dipilih/dijalankan
+    deleteFlaggedItems(cfg)
+
     BtnStart.Text = "Running..."
 
     local function runOneLap()
@@ -1119,7 +1145,7 @@ BtnStart.MouseButton1Click:Connect(function()
                 if not running then break end
                 local elapsed = os.clock() - startTime
                 local remain = math.max(0, cfg.TOTAL_TIME - elapsed)
-                TimerLabel.Text = ("⏱ %ds"):format(math.ceil(remain))
+                TimerLabel.Text = ("⏱  %ds"):format(math.ceil(remain))
                 if remain <= 0 then
                     if not warpDone then doPortalTeleport(cfg, runOneLap) end
                     break
