@@ -17,6 +17,12 @@ return {
 
     RANDOM_TIME = {130, 140}, -- override TOTAL_TIME random tiap lap
     ITEM_DELAY = 1.5, -- jeda (detik) antar item saat sweep, default 1 kalau tidak diisi
+
+    -- Setelah checkpoint terakhir diinjak, pickup yang tersisa tidak diambil lagi.
+    -- Tanpa LAST_CHECKPOINT_NAME: dianggap terakhir kalau sudah tidak ada checkpoint tersisa.
+    -- Kalau tahu nama checkpoint terakhir di workspace.Stickers, isi di bawah ini.
+    STOP_PICKUPS_AT_LAST_CHECKPOINT = true,
+    -- LAST_CHECKPOINT_NAME = "NamaCheckpointTerakhir",
     FLOAT_TAGS = {"Pickup"},  -- float nyala saat menuju Pickup, mati saat menuju Checkpoint
 
     -- Hapus semua object bernama "Hammer" di seluruh workspace,
