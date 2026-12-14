@@ -995,7 +995,7 @@ local function runZoneSweepMode(cfg)
                 end
             end
 
-            task.wait(1)
+            task.wait(cfg.ITEM_DELAY or 1) -- jeda antar item (default 1 detik)
         end
     end
 
