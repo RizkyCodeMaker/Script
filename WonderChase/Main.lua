@@ -921,6 +921,7 @@ local function runZoneSweepMode(cfg)
     end
     local pickupsCollected = 0
     local allPickupsTeleportDone = false
+    local stopPickups = false -- true setelah checkpoint terakhir diinjak (lihat STOP_PICKUPS_AT_LAST_CHECKPOINT)
 
     for zoneIdx, zone in ipairs(cfg.ZONES) do
         if not running or warpDone then break end
@@ -937,7 +938,7 @@ local function runZoneSweepMode(cfg)
             local items = {}
             for _, folderDef in ipairs(zone.folders) do
                 local folder = resolvePath(folderDef.path)
-                if folder then
+                if folder and not (stopPickups and folderDef.tag == pickupTag) then
                     for _, child in ipairs(folder:GetChildren()) do
                         if not visited[child] then
                             local part = getPartFromObj(child)
@@ -980,6 +981,36 @@ local function runZoneSweepMode(cfg)
                     StatusLabel.Text = ("%s -> %s [%s]"):format(zoneLabel, target.obj.Name, target.tag or "")
                 end
                 visited[target.obj] = true
+
+                -- Stop ambil pickup setelah checkpoint terakhir diinjak
+                -- LAST_CHECKPOINT_NAME diisi -> berhenti saat checkpoint dengan nama itu diinjak
+                -- kosong -> berhenti saat sudah tidak ada checkpoint tersisa
+                if cfg.STOP_PICKUPS_AT_LAST_CHECKPOINT and not stopPickups and target.tag ~= pickupTag then
+                    local reachedLast = false
+                    if cfg.LAST_CHECKPOINT_NAME then
+                        reachedLast = (target.obj.Name == cfg.LAST_CHECKPOINT_NAME)
+                    else
+                        reachedLast = true
+                        for _, folderDef in ipairs(zone.folders) do
+                            if folderDef.tag ~= pickupTag then
+                                local cpFolder = resolvePath(folderDef.path)
+                                if cpFolder then
+                                    for _, child in ipairs(cpFolder:GetChildren()) do
+                                        if not visited[child] and getPartFromObj(child) then
+                                            reachedLast = false
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                    if reachedLast then
+                        stopPickups = true
+                        floatActive = false
+                        applyFloat()
+                        StatusLabel.Text = "Checkpoint terakhir! Stop ambil pickup."
+                    end
+                end
 
                 if target.tag == pickupTag then
                     pickupsCollected += 1
