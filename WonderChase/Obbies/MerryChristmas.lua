@@ -16,6 +16,7 @@ return {
     PATH_PORTAL     = {"Utility","Teleporters","Portal_to_Wc"},
 
     RANDOM_TIME = {130, 140}, -- override TOTAL_TIME random tiap lap
+    ITEM_DELAY = 1.5, -- jeda (detik) antar item saat sweep, default 1 kalau tidak diisi
     FLOAT_TAGS = {"Pickup"},  -- float nyala saat menuju Pickup, mati saat menuju Checkpoint
 
     -- Hapus semua object bernama "Hammer" di seluruh workspace,
